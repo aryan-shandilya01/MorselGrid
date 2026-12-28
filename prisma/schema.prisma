@@ -1,0 +1,208 @@
+// MorselGrid — Food-Tech Super-App
+// Prisma schema (PostgreSQL). Role/status/type fields are modelled as constrained
+// strings documented in src/lib/constants.ts.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Identity & Ledger
+// ---------------------------------------------------------------------------
+
+model User {
+  id           String  @id @default(cuid())
+  name         String
+  email        String  @unique
+  phone        String?
+  role         String  @default("CUSTOMER") // CUSTOMER | MERCHANT | RIDER | ADMIN
+  avatar       String?
+  walletBalance Float  @default(0)
+  loyaltyPoints Int    @default(0)
+  // Merchants are bound to a physical KitchenHub; riders stay unbound (free agents).
+  hubId        String?
+  createdAt    DateTime @default(now())
+
+  hub                 KitchenHub?         @relation(fields: [hubId], references: [id])
+  orders              Order[]             @relation("CustomerOrders")
+  assignedOrders      Order[]             @relation("RiderOrders")
+  purchasedVouchers   PurchasedVoucher[]
+  walletTransactions  WalletTransaction[]
+
+  @@index([role])
+}
+
+model WalletTransaction {
+  id           String   @id @default(cuid())
+  userId       String
+  amount       Float // always positive; `type` carries the direction
+  type         String // CREDIT | DEBIT
+  category     String // ORDER_PAYMENT | CASHBACK | LATE_REFUND | VOUCHER_PURCHASE | VOUCHER_CASHBACK | MERCHANT_SETTLEMENT | TOPUP
+  description  String
+  balanceAfter Float
+  orderId      String?
+  voucherCode  String?
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([category])
+}
+
+// ---------------------------------------------------------------------------
+// Supply: Kitchen Hubs, Virtual Brands, Menu
+// ---------------------------------------------------------------------------
+
+model KitchenHub {
+  id              String  @id @default(cuid())
+  name            String
+  address         String
+  city            String
+  latitude        Float
+  longitude       Float
+  prepSlaMinutes  Int     @default(12)
+  hygieneScore    Float   @default(4.6)
+  image           String
+  isActive        Boolean @default(true)
+
+  brands        VirtualBrand[]
+  orders        Order[]
+  vouchers      DineInVoucher[]
+  staff         User[]
+}
+
+model VirtualBrand {
+  id           String  @id @default(cuid())
+  name         String
+  tagline      String
+  cuisine      String
+  description  String
+  image        String
+  rating       Float   @default(4.4)
+  ratingCount  Int     @default(0)
+  hygieneScore Float   @default(4.5)
+  temperatureTag String @default("HOT") // HOT | CHILLED | FROZEN
+  isActive     Boolean @default(true)
+  kitchenHubId String
+
+  kitchenHub KitchenHub @relation(fields: [kitchenHubId], references: [id])
+  menuItems  MenuItem[]
+
+  @@index([kitchenHubId])
+}
+
+model MenuItem {
+  id             String  @id @default(cuid())
+  name           String
+  description    String
+  category       String // Biryani | Burger | Pizza | Bowl | Dessert | North Indian | ...
+  price          Float
+  prepMinutes    Int     @default(10)
+  isVeg          Boolean @default(true)
+  temperatureTag String  @default("HOT") // HOT | CHILLED | FROZEN
+  image          String
+  calories       Int     @default(0)
+  spiceLevel     Int     @default(0) // 0-3
+  isBestseller   Boolean @default(false)
+  isAvailable    Boolean @default(true)
+  brandId        String
+
+  brand VirtualBrand @relation(fields: [brandId], references: [id])
+
+  @@index([brandId])
+}
+
+// ---------------------------------------------------------------------------
+// Demand: Orders (multi-brand, single KitchenHub) + Domino's SLA engine
+// ---------------------------------------------------------------------------
+
+model Order {
+  id            String @id @default(cuid())
+  orderNumber   String @unique
+  userId        String
+  kitchenHubId  String
+  riderId       String?
+
+  // JSON-serialised line items -> [{ menuItemId, name, brandId, brandName, price, quantity, isVeg, temperatureTag }]
+  itemsJson     String
+
+  status        String @default("ORDER_PLACED")
+  // ORDER_PLACED | INGREDIENTS_PREP | COOKING_BAKING | QUALITY_CHECK | RIDER_ASSIGNED | OUT_FOR_DELIVERY | DELIVERED | CANCELLED
+
+  itemTotal      Float @default(0)
+  deliveryFee    Float @default(0)
+  discountApplied Float @default(0) // multi-brand combo savings
+  cashbackEarned Float @default(0)
+  totalAmount    Float @default(0)
+
+  distanceKm       Float @default(0)
+  surgeMultiplier  Float @default(1)
+  multiBrandCount  Int   @default(1)
+  deliveryAddress  String
+
+  placedAt      DateTime  @default(now())
+  slaDeadline   DateTime
+  deliveredAt   DateTime?
+  isLateRefunded Boolean  @default(false)
+  lateRefundAmount Float  @default(0)
+
+  hub        KitchenHub @relation(fields: [kitchenHubId], references: [id])
+  user       User       @relation("CustomerOrders", fields: [userId], references: [id])
+  rider      User?      @relation("RiderOrders", fields: [riderId], references: [id])
+
+  @@index([userId])
+  @@index([riderId])
+  @@index([status])
+}
+
+// ---------------------------------------------------------------------------
+// Magicpin: Dine-In Voucher Marketplace
+// ---------------------------------------------------------------------------
+
+model DineInVoucher {
+  id              String  @id @default(cuid())
+  title           String
+  vendorName      String
+  vendorType      String // Restaurant | Cafe | Bistro | Lounge
+  description     String
+  image           String
+  city            String
+  locality        String
+  faceValue       Float
+  discountedPrice Float
+  discountPercent Int
+  cashbackPercent Int     @default(5)
+  expiryDate      DateTime
+  terms           String
+  isActive        Boolean @default(true)
+  kitchenHubId    String?
+
+  kitchenHub KitchenHub?        @relation(fields: [kitchenHubId], references: [id])
+  purchased  PurchasedVoucher[]
+}
+
+model PurchasedVoucher {
+  id          String   @id @default(cuid())
+  code        String   @unique // MAG-XXXX
+  userId      String
+  voucherId   String
+  faceValue   Float
+  paidAmount  Float
+  isRedeemed  Boolean  @default(false)
+  redeemedAt  DateTime?
+  purchasedAt DateTime @default(now())
+  expiresAt   DateTime
+
+  user    User          @relation(fields: [userId], references: [id])
+  voucher DineInVoucher @relation(fields: [voucherId], references: [id])
+
+  @@index([userId])
+  @@index([code])
+}

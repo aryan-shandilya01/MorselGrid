@@ -1,0 +1,90 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --mg-bg: #05070d;
+  --mg-surface: #0c101c;
+  --mg-border: rgba(255, 255, 255, 0.08);
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background-color: var(--mg-bg);
+  color: #e8ecf4;
+  background-image:
+    radial-gradient(1200px 600px at 12% -10%, rgba(249, 115, 22, 0.13), transparent 60%),
+    radial-gradient(900px 500px at 92% 0%, rgba(139, 92, 246, 0.12), transparent 55%),
+    radial-gradient(700px 500px at 50% 110%, rgba(16, 185, 129, 0.1), transparent 60%);
+  background-attachment: fixed;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer components {
+  .mg-card {
+    @apply rounded-2xl border border-white/[0.07] bg-white/[0.035] backdrop-blur-xl shadow-card;
+  }
+  .mg-card-hover {
+    @apply transition-all duration-300 hover:border-white/20 hover:bg-white/[0.06] hover:-translate-y-0.5;
+  }
+  .mg-btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .mg-btn-primary {
+    @apply mg-btn bg-gradient-to-br from-brand-400 to-brand-600 text-ink-950 shadow-glow hover:from-brand-300 hover:to-brand-500 active:scale-[0.97];
+  }
+  .mg-btn-ghost {
+    @apply mg-btn border border-white/12 bg-white/[0.04] text-slate-200 hover:border-white/25 hover:bg-white/[0.09] active:scale-[0.97];
+  }
+  .mg-btn-mint {
+    @apply mg-btn bg-gradient-to-br from-mint-400 to-mint-600 text-ink-950 hover:from-mint-400 hover:to-mint-500 active:scale-[0.97];
+  }
+  .mg-btn-grape {
+    @apply mg-btn bg-gradient-to-br from-grape-400 to-grape-600 text-white hover:from-grape-400 hover:to-grape-500 active:scale-[0.97];
+  }
+  .mg-chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-3 py-1 text-xs font-medium text-slate-300;
+  }
+  .mg-input {
+    @apply w-full rounded-xl border border-white/10 bg-ink-900/80 px-4 py-2.5 text-sm text-slate-100 outline-none transition placeholder:text-slate-500 focus:border-brand-400/70 focus:ring-2 focus:ring-brand-500/25;
+  }
+  .mg-label {
+    @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500;
+  }
+  .mg-scroll::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .mg-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .mg-scroll::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+  }
+  .mg-scroll::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.24);
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
