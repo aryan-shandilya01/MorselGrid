@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { fail, handle, ok } from "@/lib/http";
+import { handle, ok } from "@/lib/http";
 import { runSeed } from "@/lib/seeder";
 
 export const dynamic = "force-dynamic";
@@ -13,30 +13,14 @@ export const maxDuration = 60;
  * CLI seed cannot reach Postgres. Vercel's runtime resolves Neon fine, so we
  * seed from there instead.
  *
- * Usage (after deploy):
- *   GET  /api/admin/seed?secret=YOUR_SEED_SECRET
- *   POST /api/admin/seed           (header: x-seed-secret: YOUR_SEED_SECRET)
+ * Usage (after deploy) — just open the URL in a browser:
+ *   GET /api/admin/seed
  *
- * Auth: requires the `SEED_SECRET` env var in Vercel. If it is unset the route
- * refuses to run. The seed WIPES all tables and recreates demo data.
- *
- * ⚠️ Delete this folder (`src/app/api/admin`) once seeding is done.
+ * ⚠️ This endpoint has NO auth and WIPES all tables before recreating demo
+ * data. Delete this folder (`src/app/api/admin`) immediately after seeding.
  */
-function authorized(request: Request): boolean {
-  const secret = process.env.SEED_SECRET;
-  if (!secret) return false;
-  const { searchParams } = new URL(request.url);
-  const provided = request.headers.get("x-seed-secret") ?? searchParams.get("secret");
-  return provided === secret;
-}
-
-async function seed(request: Request) {
+export async function GET() {
   return handle(async () => {
-    if (!process.env.SEED_SECRET) {
-      return fail("SEED_SECRET is not configured. Set it in the environment first.", 403);
-    }
-    if (!authorized(request)) return fail("Invalid or missing seed secret.", 401);
-
     const startedAt = Date.now();
     const summary = await runSeed(prisma);
 
@@ -53,12 +37,4 @@ async function seed(request: Request) {
       ],
     });
   });
-}
-
-export async function GET(request: Request) {
-  return seed(request);
-}
-
-export async function POST(request: Request) {
-  return seed(request);
 }

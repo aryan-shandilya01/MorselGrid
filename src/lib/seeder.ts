@@ -5,7 +5,7 @@ import type { PrismaClient } from "@prisma/client";
  *
  * This is the single source of truth for demo data, reused by both:
  *  - `prisma/seed.ts`              (local CLI: `npm run db:seed`)
- *  - `POST /api/admin/seed`        (one-off seeding from a deployed env)
+ *  - `GET /api/admin/seed`         (one-off seeding from a deployed env)
  *
  * The seed is idempotent: it wipes every table in FK-safe order, then recreates
  * the demo catalog. Safe to re-run, destructive by design.
